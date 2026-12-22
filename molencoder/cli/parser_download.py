@@ -1,5 +1,7 @@
 from argparse import ArgumentDefaultsHelpFormatter
 
+import numpy as np
+
 DEFAULTS = {
     "chembl22": {
         "uri": "ftp://ftp.ebi.ac.uk/pub/databases/chembl/ChEMBLdb/releases/chembl_22/archived/chembl_22_chemreps.txt.gz",
@@ -14,6 +16,14 @@ DEFAULTS = {
 MAX_NUM_ROWS = 500000
 
 
+def chunk_iterator(dataset, chunk_size=1000):
+    n_chunks = max(1, int(np.ceil(len(dataset) / chunk_size)))
+    chunk_indices = np.array_split(np.arange(len(dataset)), n_chunks)
+    for chunk_ixs in chunk_indices:
+        chunk = dataset[chunk_ixs]
+        yield (chunk_ixs, chunk)
+
+
 def func(args, parser):
     import os
     import sys
@@ -21,7 +31,6 @@ def func(args, parser):
     import tempfile
 
     import h5py
-    import numpy as np
     import pandas
     from sklearn.model_selection import train_test_split
     from progressbar import (ProgressBar, Percentage, Bar,
@@ -91,14 +100,6 @@ def func(args, parser):
 
     h5f = h5py.File(outfile, 'w')
     h5f.create_dataset('charset', data=[c.encode('utf-8') for c in charset])
-
-    def chunk_iterator(dataset, chunk_size=1000):
-        chunk_indices = np.array_split(np.arange(len(dataset)),
-                                       len(dataset) / chunk_size)
-        for chunk_ixs in chunk_indices:
-            chunk = dataset[chunk_ixs]
-            yield (chunk_ixs, chunk)
-        raise StopIteration
 
     def create_chunk_dataset(h5file, dataset_name, dataset, dataset_shape,
                              chunk_size=1000):
